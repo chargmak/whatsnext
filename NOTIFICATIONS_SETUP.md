@@ -78,9 +78,14 @@ supabase db push
 ```bash
 supabase functions deploy send-release-reminders
 supabase functions deploy send-episode-alerts
+supabase functions deploy refresh-up-next
 ```
 
-`supabase/config.toml` already sets `verify_jwt = false` for both — they do their
+`refresh-up-next` keeps the `up_next` table (each user's Up Next list, read by
+the home-screen widget) current; it is scheduled in `schedule_reminders_cron.sql`
+and the app also calls it for the signed-in user after an episode is ticked.
+
+`supabase/config.toml` already sets `verify_jwt = false` for all three — they do their
 own auth via `CRON_SECRET`.
 
 ### 5. Edge-function secrets

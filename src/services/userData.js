@@ -133,14 +133,33 @@ export const fetchAllUserData = async (userId) => {
     };
 };
 
+// The server keeps a copy of each user's Up Next list (table up_next) for the
+// home-screen widget, which can't run the app's own logic. It refreshes on a
+// schedule; after a change that moves the list (an episode ticked, a series
+// added or removed) ask it to refresh this user now. Debounced so a run of
+// ticks, or "mark season watched", costs one refresh. Best-effort: the
+// schedule catches up if this fails.
+const UP_NEXT_REFRESH_DELAY_MS = 4000;
+let upNextRefreshTimer = null;
+export const scheduleUpNextRefresh = () => {
+    if (!supabase) return;
+    clearTimeout(upNextRefreshTimer);
+    upNextRefreshTimer = setTimeout(() => {
+        supabase.functions.invoke('refresh-up-next', { body: {} })
+            .catch((error) => console.warn('Up Next refresh failed:', error));
+    }, UP_NEXT_REFRESH_DELAY_MS);
+};
+
 export const upsertWatchlistItem = async (userId, movie) => {
     orThrow(await supabase.from('watchlists')
         .upsert(toDbRow(userId, movie), { onConflict: 'user_id,movie_id,media_type' }));
+    if ((movie.type || 'movie') === 'tv') scheduleUpNextRefresh();
 };
 
 export const deleteWatchlistItem = async (userId, movieId, mediaType) => {
     orThrow(await supabase.from('watchlists')
         .delete().match({ user_id: userId, movie_id: movieId, media_type: mediaType }));
+    if (mediaType === 'tv') scheduleUpNextRefresh();
 };
 
 export const upsertHistoryItem = async (userId, movie) => {
@@ -184,6 +203,7 @@ export const setSeasonEpisodesWatched = async (userId, tvId, seasonNumber, episo
             season_number: Number(seasonNumber),
         }).in('episode_number', episodeNumbers.map(Number)));
     }
+    scheduleUpNextRefresh();
 };
 
 export const addReminder = async (userId, entry) => {
