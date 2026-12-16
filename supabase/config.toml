@@ -9,3 +9,8 @@ verify_jwt = false
 
 [functions.send-episode-alerts]
 verify_jwt = false
+
+# Called by the cron job (CRON_SECRET) and by the app with the user's own token;
+# the function checks both itself.
+[functions.refresh-up-next]
+verify_jwt = false

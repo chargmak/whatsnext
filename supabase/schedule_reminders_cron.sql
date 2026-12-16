@@ -66,5 +66,23 @@ begin
   end loop;
 end $$;
 
+-- Up Next snapshot (table up_next) for the home-screen widget: every 3 hours,
+-- a quarter past, so it doesn't contend with the episode alerts. The app also
+-- refreshes a user's own list right after they tick an episode.
+select cron.schedule(
+  'refresh-up-next-3h',
+  '15 */3 * * *',
+  $$
+  select net.http_post(
+    url     := 'https://vtftqdsltwernbjvewqm.functions.supabase.co/refresh-up-next',
+    headers := jsonb_build_object(
+      'Content-Type',  'application/json',
+      'Authorization', 'Bearer <CRON_SECRET>'
+    ),
+    body    := '{}'::jsonb
+  );
+  $$
+);
+
 -- To change a schedule, re-run cron.schedule with the same job name.
 -- To remove one:  select cron.unschedule('send-episode-alerts-3h');
